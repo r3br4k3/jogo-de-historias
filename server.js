@@ -31,7 +31,7 @@ app.post('/api/image', async (req, res) => {
   if (!prompt?.trim()) return res.status(400).json({ error: 'Não há cena para ilustrar.' });
   if (!geminiKey) return res.status(503).json({ error: 'A API Gemini ainda não foi configurada.' });
   try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=${geminiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: `Crie uma ilustração digital realista e cinematográfica de conto de fadas para esta cena: ${prompt}. Alta qualidade, composição detalhada, iluminação dramática, personagens expressivos, cenário mágico, textura de pintura digital, proporção widescreen.` }] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } }) });
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${geminiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: `Crie uma ilustração digital realista e cinematográfica de conto de fadas para esta cena: ${prompt}. Alta qualidade, composição detalhada, iluminação dramática, personagens expressivos, cenário mágico, textura de pintura digital, proporção widescreen.` }] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } }) });
     const data = await response.json();
     if (!response.ok) throw new Error(data?.error?.message || `A API Gemini recusou a solicitação (${response.status}).`);
     const part = data.candidates?.[0]?.content?.parts?.find((item) => item.inlineData?.data);
