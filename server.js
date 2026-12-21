@@ -1,11 +1,36 @@
 import 'dotenv/config';
 import express from 'express';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 const app = express();
 const port = process.env.PORT || 3000;
 const nexabase = process.env.NEXA_BASE_URL || 'https://cloudnexapro.site/api/public';
 const nexakey = process.env.NEXA_API_KEY || '';
+const dataDir = path.join(process.cwd(), 'data');
+const usersFile = path.join(dataDir, 'users.json');
+fs.mkdirSync(dataDir, { recursive: true });
+const readUsers = () => { try { return JSON.parse(fs.readFileSync(usersFile, 'utf8')); } catch { return []; } };
+const writeUsers = (users) => fs.writeFileSync(usersFile, JSON.stringify(users, null, 2));
+const hash = (value, salt = crypto.randomBytes(16).toString('hex')) => ({ salt, digest: crypto.scryptSync(value, salt, 64).toString('hex') });
+const sessions = new Map();
+const authUser = (req) => { const token = req.headers.authorization?.replace('Bearer ', ''); const id = sessions.get(token); return id ? readUsers().find((user) => user.id === id) : null; };
+const publicUser = ({ password, ...user }) => user;
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static('public'));
+
+app.post('/api/auth/register', (req, res) => {
+  const { username, email, password } = req.body || {};
+  if (!username?.trim() || !email?.trim() || !password || password.length < 8) return res.status(400).json({ error: 'Use usuário, e-mail e senha com pelo menos 8 caracteres.' });
+  const users = readUsers();
+  if (users.some((user) => user.email.toLowerCase() === email.toLowerCase() || user.username.toLowerCase() === username.toLowerCase())) return res.status(409).json({ error: 'Usuário ou e-mail já cadastrado.' });
+  const secured = hash(password); const user = { id: crypto.randomUUID(), username: username.trim(), email: email.trim().toLowerCase(), ...secured, bio: '', createdAt: new Date().toISOString() }; users.push(user); writeUsers(users);
+  const token = crypto.randomBytes(32).toString('hex'); sessions.set(token, user.id); res.status(201).json({ token, user: publicUser(user) });
+});
+app.post('/api/auth/login', (req, res) => { const { email, password } = req.body || {}; const user = readUsers().find((item) => item.email === email?.trim().toLowerCase()); if (!user || !crypto.timingSafeEqual(Buffer.from(user.digest, 'hex'), Buffer.from(hash(password || '', user.salt).digest, 'hex'))) return res.status(401).json({ error: 'E-mail ou senha inválidos.' }); const token = crypto.randomBytes(32).toString('hex'); sessions.set(token, user.id); res.json({ token, user: publicUser(user) }); });
+app.get('/api/auth/me', (req, res) => { const user = authUser(req); if (!user) return res.status(401).json({ error: 'Faça login para continuar.' }); res.json({ user: publicUser(user) }); });
+app.patch('/api/auth/profile', (req, res) => { const current = authUser(req); if (!current) return res.status(401).json({ error: 'Faça login para continuar.' }); const users = readUsers(); const user = users.find((item) => item.id === current.id); user.username = String(req.body?.username || user.username).trim().slice(0, 40); user.bio = String(req.body?.bio || '').trim().slice(0, 180); writeUsers(users); res.json({ user: publicUser(user) }); });
+
 
 const system = `Você é um mestre de histórias interativas em português do Brasil. Continue a história com prosa cinematográfica, concreta e envolvente. Sempre responda SOMENTE JSON válido, sem markdown, no formato: {"title": "...", "text": "...", "choices": [{"id":"a","label":"...","hint":"..."},{"id":"b","label":"...","hint":"..."},{"id":"c","label":"...","hint":"..."}], "isEnding": false}. Cada escolha deve levar a uma direção realmente diferente. Use 3 escolhas curtas, interessantes e sem revelar o resultado. Quando a história atingir um clímax satisfatório, retorne 0 escolhas e isEnding true. Nunca controle as decisões do jogador.`;
 
