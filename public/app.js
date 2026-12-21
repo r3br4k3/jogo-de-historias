@@ -1,4 +1,5 @@
 const form=document.querySelector('#story-form'),setup=document.querySelector('#setup'),game=document.querySelector('#game'),panel=document.querySelector('#library-panel'),premise=document.querySelector('#premise'),length=document.querySelector('#length'),genre=document.querySelector('#genre'),tone=document.querySelector('#tone'),error=document.querySelector('#error'),story=document.querySelector('#story'),choices=document.querySelector('#choices'),title=document.querySelector('#title'),chapter=document.querySelector('#chapter'),loading=document.querySelector('#loading');let history=[],base='',storyTitle='';
+const splash=document.querySelector('#splash');setTimeout(()=>splash?.classList.add('done'),1700);
 let installPrompt;
 const installPopup=document.querySelector('#install-popup'),installAction=document.querySelector('#install-action'),installClose=document.querySelector('#install-close');
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
