@@ -10,11 +10,12 @@ app.use(express.static('public'));
 const system = `Você é um mestre de histórias interativas em português do Brasil. Continue a história com prosa cinematográfica, concreta e envolvente. Sempre responda SOMENTE JSON válido, sem markdown, no formato: {"title": "...", "text": "...", "choices": [{"id":"a","label":"...","hint":"..."},{"id":"b","label":"...","hint":"..."},{"id":"c","label":"...","hint":"..."}], "isEnding": false}. Cada escolha deve levar a uma direção realmente diferente. Use 3 escolhas curtas, interessantes e sem revelar o resultado. Quando a história atingir um clímax satisfatório, retorne 0 escolhas e isEnding true. Nunca controle as decisões do jogador.`;
 
 app.post('/api/story', async (req, res) => {
-  const { premise, genre, tone, history = [] } = req.body || {};
+  const { premise, genre, tone, length, history = [] } = req.body || {};
   if (!premise?.trim()) return res.status(400).json({ error: 'Descreva a história base.' });
   if (!nexakey) return res.status(503).json({ error: 'A IA ainda não foi configurada. Adicione NEXA_API_KEY nas variáveis do servidor.' });
+  const pacing = { 'curta': 'Duração curta: a história deve terminar em cerca de 3 capítulos. Acelere o ritmo e busque o desfecho em breve.', 'media': 'Duração média: a história deve ter entre 5 e 8 capítulos.', 'longa': 'Duração longa: a história deve ter entre 10 e 15 capítulos, com desenvolvimento rico dos personagens.', 'super longa': 'Duração super longa: a história deve ter entre 20 e 30 capítulos, com arcos longos e reviravoltas.', 'infinita': 'Duração infinita: a história nunca termina; a menos que o jogador peça, não retorne isEnding true e sempre abra novos caminhos.' }[length] || 'Duração média.';
   const context = history.length ? `\n\nHISTÓRIA ATÉ AGORA:\n${history.map((h) => `${h.text}\nEscolha: ${h.choice || 'início'}`).join('\n\n')}` : '';
-  const prompt = `Crie o próximo trecho de uma história interativa.\nPremissa: ${premise}\nGênero: ${genre || 'aventura'}\nTom: ${tone || 'cinematográfico'}${context}`;
+  const prompt = `Crie o próximo trecho de uma história interativa.\nPremissa: ${premise}\nGênero: ${genre || 'aventura'}\nTom: ${tone || 'cinematográfico'}\n${pacing}${context}`;
   try {
     const response = await fetch(`${nexabase}/v1/messages`, { method: 'POST', headers: { 'Authorization': `Bearer ${nexakey}`, 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: process.env.NEXA_MODEL || 'claude-fable-5-2', max_tokens: 1200, system, messages: [{ role: 'user', content: prompt }] }) });
     const message = await response.json();
