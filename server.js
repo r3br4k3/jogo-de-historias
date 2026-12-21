@@ -15,7 +15,9 @@ const writeUsers = (users) => fs.writeFileSync(usersFile, JSON.stringify(users, 
 const hash = (value, salt = crypto.randomBytes(16).toString('hex')) => ({ salt, digest: crypto.scryptSync(value, salt, 64).toString('hex') });
 const sessions = new Map();
 const authUser = (req) => { const token = req.headers.authorization?.replace('Bearer ', ''); const id = sessions.get(token); return id ? readUsers().find((user) => user.id === id) : null; };
-const publicUser = ({ password, ...user }) => user;
+const publicUser = ({ password, salt, digest, ...user }) => user;
+const ensureAdmin = (user) => { if (user?.username?.toLowerCase() === 'abbadon' && user.role !== 'admin') { const users = readUsers(); const stored = users.find((item) => item.id === user.id); if (stored) { stored.role = 'admin'; stored.stars = Number(stored.stars || 0); writeUsers(users); user.role = 'admin'; user.stars = stored.stars; } } return user; };
+const requireAdmin = (req, res) => { const user = ensureAdmin(authUser(req)); if (!user) { res.status(401).json({ error: 'Faça login para continuar.' }); return null; } if (user.role !== 'admin') { res.status(403).json({ error: 'Acesso restrito ao administrador.' }); return null; } return user; };
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static('public'));
 
@@ -24,11 +26,14 @@ app.post('/api/auth/register', (req, res) => {
   if (!username?.trim() || !email?.trim() || !password || password.length < 8) return res.status(400).json({ error: 'Use usuário, e-mail e senha com pelo menos 8 caracteres.' });
   const users = readUsers();
   if (users.some((user) => user.email.toLowerCase() === email.toLowerCase() || user.username.toLowerCase() === username.toLowerCase())) return res.status(409).json({ error: 'Usuário ou e-mail já cadastrado.' });
-  const secured = hash(password); const user = { id: crypto.randomUUID(), username: username.trim(), email: email.trim().toLowerCase(), ...secured, bio: '', createdAt: new Date().toISOString() }; users.push(user); writeUsers(users);
+  const secured = hash(password); const user = { id: crypto.randomUUID(), username: username.trim(), email: email.trim().toLowerCase(), ...secured, bio: '', role: username.trim().toLowerCase() === 'abbadon' ? 'admin' : 'user', stars: 0, createdAt: new Date().toISOString() }; users.push(user); writeUsers(users);
   const token = crypto.randomBytes(32).toString('hex'); sessions.set(token, user.id); res.status(201).json({ token, user: publicUser(user) });
 });
 app.post('/api/auth/login', (req, res) => { const { email, password } = req.body || {}; const user = readUsers().find((item) => item.email === email?.trim().toLowerCase()); if (!user || !crypto.timingSafeEqual(Buffer.from(user.digest, 'hex'), Buffer.from(hash(password || '', user.salt).digest, 'hex'))) return res.status(401).json({ error: 'E-mail ou senha inválidos.' }); const token = crypto.randomBytes(32).toString('hex'); sessions.set(token, user.id); res.json({ token, user: publicUser(user) }); });
-app.get('/api/auth/me', (req, res) => { const user = authUser(req); if (!user) return res.status(401).json({ error: 'Faça login para continuar.' }); res.json({ user: publicUser(user) }); });
+app.get('/api/auth/me', (req, res) => { const user = ensureAdmin(authUser(req)); if (!user) return res.status(401).json({ error: 'Faça login para continuar.' }); res.json({ user: publicUser(user) }); });
+
+app.get('/api/admin/users', (req, res) => { if (!requireAdmin(req, res)) return; res.json({ users: readUsers().map(publicUser) }); });
+app.patch('/api/admin/users/:id/stars', (req, res) => { const admin = requireAdmin(req, res); if (!admin) return; const amount = Number(req.body?.amount); if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 1000000) return res.status(400).json({ error: 'Informe uma quantidade inteira entre -1.000.000 e 1.000.000.' }); const users = readUsers(); const target = users.find((user) => user.id === req.params.id); if (!target) return res.status(404).json({ error: 'Usuário não encontrado.' }); target.stars = Math.max(0, Number(target.stars || 0) + amount); target.updatedAt = new Date().toISOString(); writeUsers(users); res.json({ user: publicUser(target), changedBy: admin.username }); });
 app.patch('/api/auth/profile', (req, res) => { const current = authUser(req); if (!current) return res.status(401).json({ error: 'Faça login para continuar.' }); const users = readUsers(); const user = users.find((item) => item.id === current.id); user.username = String(req.body?.username || user.username).trim().slice(0, 40); user.bio = String(req.body?.bio || '').trim().slice(0, 180); writeUsers(users); res.json({ user: publicUser(user) }); });
 
 
