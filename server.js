@@ -29,14 +29,16 @@ app.post('/api/image', async (req, res) => {
   const { prompt } = req.body || {};
   if (!prompt?.trim()) return res.status(400).json({ error: 'Não há cena para ilustrar.' });
   if (!nexakey) return res.status(503).json({ error: 'A IA ainda não foi configurada.' });
+  const imageSystem = 'Você cria ilustrações SVG simples e bonitas. Responda SOMENTE com um SVG válido, sem markdown, sem explicações. Use viewBox="0 0 1024 600", formas, gradientes e cores para representar a cena. Não use imagens externas, scripts ou links.';
   try {
-    const response = await fetch(`${nexabase}/v1/images/generations`, { method: 'POST', headers: { 'Authorization': `Bearer ${nexakey}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: process.env.NEXA_IMAGE_MODEL || 'image-1', prompt: `Ilustração cinematográfica para uma história de ${prompt}`, size: '1024x1024', n: 1 }) });
+    const response = await fetch(`${nexabase}/v1/messages`, { method: 'POST', headers: { 'Authorization': `Bearer ${nexakey}`, 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: process.env.NEXA_MODEL || 'claude-fable-5-2', max_tokens: 1800, system: imageSystem, messages: [{ role: 'user', content: `Crie uma ilustração SVG panorâmica para esta cena: ${prompt}` }] }) });
     const data = await response.json();
-    if (!response.ok) throw new Error(data?.error?.message || `A API de imagens não aceitou a solicitação (${response.status}).`);
-    const image = data.data?.[0];
-    res.json({ url: image?.url || (image?.b64_json ? `data:image/png;base64,${image.b64_json}` : null) });
-  } catch (error) { console.error(error); res.status(500).json({ error: 'Não consegui gerar a imagem desta cena.' }); }
+    if (!response.ok) throw new Error(data?.error?.message || `A API recusou a solicitação (${response.status}).`);
+    const svg = data.content?.[0]?.text?.replace(/^```svg\s*|\s*```$/g, '').trim();
+    if (!svg?.startsWith('<svg') || !svg.includes('</svg>')) throw new Error('A IA não retornou uma ilustração SVG válida.');
+    res.json({ url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` });
+  } catch (error) { console.error(error); res.status(500).json({ error: error.message || 'Não consegui gerar a imagem desta cena.' }); }
 });
 
 app.get('*', (_, res) => res.sendFile(process.cwd() + '/public/index.html'));
-app.listen(port, () => console.log(`Jogo de Histórias rodando em http://localhost:${port}`));
+export const server = app.listen(port, () => console.log(`Jogo de Histórias rodando em http://localhost:${port}`));
