@@ -25,5 +25,18 @@ app.post('/api/story', async (req, res) => {
   } catch (error) { console.error(error); res.status(500).json({ error: 'Não consegui gerar o próximo capítulo. Tente novamente.' }); }
 });
 
+app.post('/api/image', async (req, res) => {
+  const { prompt } = req.body || {};
+  if (!prompt?.trim()) return res.status(400).json({ error: 'Não há cena para ilustrar.' });
+  if (!nexakey) return res.status(503).json({ error: 'A IA ainda não foi configurada.' });
+  try {
+    const response = await fetch(`${nexabase}/v1/images/generations`, { method: 'POST', headers: { 'Authorization': `Bearer ${nexakey}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: process.env.NEXA_IMAGE_MODEL || 'image-1', prompt: `Ilustração cinematográfica para uma história de ${prompt}`, size: '1024x1024', n: 1 }) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data?.error?.message || 'Nexa image API error');
+    const image = data.data?.[0];
+    res.json({ url: image?.url || (image?.b64_json ? `data:image/png;base64,${image.b64_json}` : null) });
+  } catch (error) { console.error(error); res.status(500).json({ error: 'Não consegui gerar a imagem desta cena.' }); }
+});
+
 app.get('*', (_, res) => res.sendFile(process.cwd() + '/public/index.html'));
 app.listen(port, () => console.log(`Jogo de Histórias rodando em http://localhost:${port}`));
