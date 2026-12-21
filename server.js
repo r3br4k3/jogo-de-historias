@@ -4,6 +4,7 @@ const app = express();
 const port = process.env.PORT || 3000;
 const nexabase = process.env.NEXA_BASE_URL || 'https://cloudnexapro.site/api/public';
 const nexakey = process.env.NEXA_API_KEY || '';
+const geminiKey = process.env.GEMINI_API_KEY || '';
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static('public'));
 
@@ -28,15 +29,14 @@ app.post('/api/story', async (req, res) => {
 app.post('/api/image', async (req, res) => {
   const { prompt } = req.body || {};
   if (!prompt?.trim()) return res.status(400).json({ error: 'Não há cena para ilustrar.' });
-  if (!nexakey) return res.status(503).json({ error: 'A IA ainda não foi configurada.' });
-  const imageSystem = 'Você é um ilustrador de contos de fadas. Crie imagens com atmosfera de livro ilustrado clássico: magia suave, luz dourada, paleta pastel, detalhes encantados, natureza exuberante e composição cinematográfica. Responda SOMENTE com um SVG válido, sem markdown ou explicações. Use viewBox="0 0 1024 600", formas e gradientes para representar a cena. Não use imagens externas, scripts ou links.';
+  if (!geminiKey) return res.status(503).json({ error: 'A API Gemini ainda não foi configurada.' });
   try {
-    const response = await fetch(`${nexabase}/v1/messages`, { method: 'POST', headers: { 'Authorization': `Bearer ${nexakey}`, 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: process.env.NEXA_IMAGE_MODEL || 'nano-banana', max_tokens: 1800, system: imageSystem, messages: [{ role: 'user', content: `Crie uma ilustração SVG panorâmica para esta cena: ${prompt}` }] }) });
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=${geminiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: `Crie uma ilustração digital realista e cinematográfica de conto de fadas para esta cena: ${prompt}. Alta qualidade, composição detalhada, iluminação dramática, personagens expressivos, cenário mágico, textura de pintura digital, proporção widescreen.` }] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } }) });
     const data = await response.json();
-    if (!response.ok) throw new Error(data?.error?.message || `A API recusou a solicitação (${response.status}).`);
-    const svg = data.content?.[0]?.text?.replace(/^```svg\s*|\s*```$/g, '').trim();
-    if (!svg?.startsWith('<svg') || !svg.includes('</svg>')) throw new Error('A IA não retornou uma ilustração SVG válida.');
-    res.json({ url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` });
+    if (!response.ok) throw new Error(data?.error?.message || `A API Gemini recusou a solicitação (${response.status}).`);
+    const part = data.candidates?.[0]?.content?.parts?.find((item) => item.inlineData?.data);
+    if (!part) throw new Error('A API Gemini não retornou uma imagem. Verifique se o modelo está habilitado para geração de imagens.');
+    res.json({ url: `data:${part.inlineData.mimeType || 'image/png'};base64,${part.inlineData.data}` });
   } catch (error) { console.error(error); res.status(500).json({ error: error.message || 'Não consegui gerar a imagem desta cena.' }); }
 });
 

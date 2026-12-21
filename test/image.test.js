@@ -5,10 +5,10 @@ import { once } from 'node:events';
 let server;
 const realFetch = global.fetch;
 test.before(async () => {
-  process.env.NEXA_API_KEY = 'test-key';
+  process.env.GEMINI_API_KEY = 'test-key';
   process.env.PORT = '0';
   global.fetch = async (url, options) => {
-    if (url.endsWith('/v1/messages')) { const request = JSON.parse(options.body); assert.equal(request.model, 'nano-banana'); assert.match(request.system, /contos de fadas/i); return new Response(JSON.stringify({ content: [{ text: '<svg viewBox="0 0 1024 600"><rect width="1024" height="600" fill="#111"/></svg>' }] }), { status: 200, headers: { 'content-type': 'application/json' } }); }
+    if (url.includes('generativelanguage.googleapis.com')) return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: 'aGVsbG8=' } }] } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
     return realFetch(url, options);
   };
   const module = await import('../server.js');
@@ -17,12 +17,11 @@ test.before(async () => {
 });
 test.after(() => server?.close());
 
-test('POST /api/image retorna uma imagem SVG válida', async () => {
+test('POST /api/image retorna uma imagem raster válida', async () => {
   const response = await fetch(`http://localhost:${server.address().port}/api/image`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: 'um castelo sob a lua' }) });
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.match(body.url, /^data:image\/svg\+xml/);
-  assert.match(decodeURIComponent(body.url), /<svg/);
+  assert.match(body.url, /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/);
 });
 
 test('POST /api/image rejeita cena vazia', async () => {
