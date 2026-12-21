@@ -4,7 +4,6 @@ const app = express();
 const port = process.env.PORT || 3000;
 const nexabase = process.env.NEXA_BASE_URL || 'https://cloudnexapro.site/api/public';
 const nexakey = process.env.NEXA_API_KEY || '';
-const geminiKey = process.env.GEMINI_API_KEY || '';
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static('public'));
 
@@ -26,6 +25,7 @@ app.post('/api/story', async (req, res) => {
   } catch (error) { console.error(error); res.status(500).json({ error: 'Não consegui gerar o próximo capítulo. Tente novamente.' }); }
 });
 
+/* IMAGE_GENERATION_REMOVED
 app.post('/api/image', async (req, res) => {
   const { prompt } = req.body || {};
   if (!prompt?.trim()) return res.status(400).json({ error: 'Não há cena para ilustrar.' });
@@ -40,5 +40,6 @@ app.post('/api/image', async (req, res) => {
   } catch (error) { console.error(error); res.status(500).json({ error: error.message || 'Não consegui gerar a imagem desta cena.' }); }
 });
 
+*/
 app.get('*', (_, res) => res.sendFile(process.cwd() + '/public/index.html'));
 export const server = app.listen(port, () => console.log(`Jogo de Histórias rodando em http://localhost:${port}`));
