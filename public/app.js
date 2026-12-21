@@ -25,3 +25,8 @@ const avatarData=JSON.parse(localStorage.getItem('entrelinhas-avatar')||'{}');
 const avatarFace=document.querySelector('#avatar-face'),avatarBody=document.querySelector('#avatar-body');
 function updateAvatar(){if(avatarFace&&avatarData.face)avatarFace.textContent=avatarData.face;if(avatarBody&&avatarData.body)avatarBody.textContent=avatarData.body;localStorage.setItem('entrelinhas-avatar',JSON.stringify(avatarData));}
 document.querySelectorAll('[data-avatar]').forEach(button=>button.addEventListener('click',()=>{avatarData[button.dataset.avatar]=button.dataset.value;updateAvatar()}));updateAvatar();
+
+const clothing=JSON.parse(localStorage.getItem('entrelinhas-clothing')||'{"row":0}');
+const clothesEl=document.querySelector('#rabbit-clothes');
+function setClothing(row){clothing.row=row;if(clothesEl)clothesEl.style.setProperty('--clothing-row',row);localStorage.setItem('entrelinhas-clothing',JSON.stringify(clothing));}
+document.querySelectorAll('[data-clothing]').forEach(button=>button.addEventListener('click',()=>setClothing(Number(button.dataset.clothing))));setClothing(clothing.row||0);
