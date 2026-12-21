@@ -8,7 +8,7 @@ test.before(async () => {
   process.env.NEXA_API_KEY = 'test-key';
   process.env.PORT = '0';
   global.fetch = async (url, options) => {
-    if (url.endsWith('/v1/messages')) return new Response(JSON.stringify({ content: [{ text: '<svg viewBox="0 0 1024 600"><rect width="1024" height="600" fill="#111"/></svg>' }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (url.endsWith('/v1/messages')) { const request = JSON.parse(options.body); assert.equal(request.model, 'nano-banana'); assert.match(request.system, /contos de fadas/i); return new Response(JSON.stringify({ content: [{ text: '<svg viewBox="0 0 1024 600"><rect width="1024" height="600" fill="#111"/></svg>' }] }), { status: 200, headers: { 'content-type': 'application/json' } }); }
     return realFetch(url, options);
   };
   const module = await import('../server.js');

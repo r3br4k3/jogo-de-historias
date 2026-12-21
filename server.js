@@ -29,9 +29,9 @@ app.post('/api/image', async (req, res) => {
   const { prompt } = req.body || {};
   if (!prompt?.trim()) return res.status(400).json({ error: 'Não há cena para ilustrar.' });
   if (!nexakey) return res.status(503).json({ error: 'A IA ainda não foi configurada.' });
-  const imageSystem = 'Você cria ilustrações SVG simples e bonitas. Responda SOMENTE com um SVG válido, sem markdown, sem explicações. Use viewBox="0 0 1024 600", formas, gradientes e cores para representar a cena. Não use imagens externas, scripts ou links.';
+  const imageSystem = 'Você é um ilustrador de contos de fadas. Crie imagens com atmosfera de livro ilustrado clássico: magia suave, luz dourada, paleta pastel, detalhes encantados, natureza exuberante e composição cinematográfica. Responda SOMENTE com um SVG válido, sem markdown ou explicações. Use viewBox="0 0 1024 600", formas e gradientes para representar a cena. Não use imagens externas, scripts ou links.';
   try {
-    const response = await fetch(`${nexabase}/v1/messages`, { method: 'POST', headers: { 'Authorization': `Bearer ${nexakey}`, 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: process.env.NEXA_MODEL || 'claude-fable-5-2', max_tokens: 1800, system: imageSystem, messages: [{ role: 'user', content: `Crie uma ilustração SVG panorâmica para esta cena: ${prompt}` }] }) });
+    const response = await fetch(`${nexabase}/v1/messages`, { method: 'POST', headers: { 'Authorization': `Bearer ${nexakey}`, 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: process.env.NEXA_IMAGE_MODEL || 'nano-banana', max_tokens: 1800, system: imageSystem, messages: [{ role: 'user', content: `Crie uma ilustração SVG panorâmica para esta cena: ${prompt}` }] }) });
     const data = await response.json();
     if (!response.ok) throw new Error(data?.error?.message || `A API recusou a solicitação (${response.status}).`);
     const svg = data.content?.[0]?.text?.replace(/^```svg\s*|\s*```$/g, '').trim();
