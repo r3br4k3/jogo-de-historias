@@ -32,7 +32,7 @@ app.post('/api/image', async (req, res) => {
   try {
     const response = await fetch(`${nexabase}/v1/images/generations`, { method: 'POST', headers: { 'Authorization': `Bearer ${nexakey}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: process.env.NEXA_IMAGE_MODEL || 'image-1', prompt: `Ilustração cinematográfica para uma história de ${prompt}`, size: '1024x1024', n: 1 }) });
     const data = await response.json();
-    if (!response.ok) throw new Error(data?.error?.message || 'Nexa image API error');
+    if (!response.ok) throw new Error(data?.error?.message || `A API de imagens não aceitou a solicitação (${response.status}).`);
     const image = data.data?.[0];
     res.json({ url: image?.url || (image?.b64_json ? `data:image/png;base64,${image.b64_json}` : null) });
   } catch (error) { console.error(error); res.status(500).json({ error: 'Não consegui gerar a imagem desta cena.' }); }
